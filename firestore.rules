@@ -1,0 +1,333 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'mlpranati2008@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isStringBounded(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isStringListBounded(arr, maxItems) {
+      return arr is list && arr.size() <= maxItems && (arr.size() == 0 || arr[0] is string);
+    }
+
+    // Entity Validators
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'name', 'email', 'targetInterests', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isStringBounded(data.name, 1, 120)
+        && isStringBounded(data.email, 3, 200)
+        && (!('targetInterests' in data) || isStringListBounded(data.targetInterests, 10))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdmin(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt'])
+        && isValidId(data.uid)
+        && isStringBounded(data.email, 3, 200)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidJobDescription(data) {
+      return data.keys().hasAll([
+          'jobId', 'title', 'category', 'experienceLevel',
+          'description', 'requiredSkills', 'isPublic', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'jobId', 'title', 'category', 'experienceLevel',
+          'description', 'requiredSkills', 'preferredSkills', 'isPublic', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.jobId)
+        && isStringBounded(data.title, 2, 140)
+        && isStringBounded(data.category, 2, 80)
+        && data.experienceLevel in ['Internship / Entry', 'Junior (0-2 yrs)', 'Mid-Level (2-5 yrs)', 'Senior (5+ yrs)']
+        && isStringBounded(data.description, 20, 8000)
+        && isStringListBounded(data.requiredSkills, 25)
+        && (!('preferredSkills' in data) || isStringListBounded(data.preferredSkills, 20))
+        && data.isPublic is bool
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidScoreBreakdown(b) {
+      return b is map
+        && b.keys().hasAll(['skillOverlapScore', 'completenessScore', 'experienceAlignmentScore', 'formulaVersion'])
+        && b.keys().hasOnly(['skillOverlapScore', 'completenessScore', 'experienceAlignmentScore', 'formulaVersion'])
+        && b.skillOverlapScore is number && b.skillOverlapScore >= 0 && b.skillOverlapScore <= 100
+        && b.completenessScore is number && b.completenessScore >= 0 && b.completenessScore <= 100
+        && b.experienceAlignmentScore is number && b.experienceAlignmentScore >= 0 && b.experienceAlignmentScore <= 100
+        && isStringBounded(b.formulaVersion, 1, 80);
+    }
+
+    function isValidSummary(s) {
+      return s is map
+        && s.keys().hasAll(['education', 'experience', 'projects', 'skillsSummary'])
+        && s.keys().hasOnly(['education', 'experience', 'projects', 'skillsSummary'])
+        && isStringBounded(s.education, 1, 2000)
+        && isStringBounded(s.experience, 1, 3000)
+        && isStringBounded(s.projects, 1, 3000)
+        && isStringBounded(s.skillsSummary, 1, 2000);
+    }
+
+    function isValidAiFeedback(f) {
+      return f is map
+        && f.keys().hasAll(['overallAssessment', 'wordingImprovements', 'skillsToDevelop', 'sectionTips'])
+        && f.keys().hasOnly([
+          'overallAssessment', 'strengths', 'weaknesses',
+          'wordingImprovements', 'projectImprovements', 'formattingSuggestions',
+          'skillsToDevelop', 'sectionTips'
+        ])
+        && isStringBounded(f.overallAssessment, 1, 3000)
+        && (!('strengths' in f) || isStringListBounded(f.strengths, 12))
+        && (!('weaknesses' in f) || isStringListBounded(f.weaknesses, 12))
+        && isStringListBounded(f.wordingImprovements, 10)
+        && (!('projectImprovements' in f) || isStringListBounded(f.projectImprovements, 10))
+        && (!('formattingSuggestions' in f) || isStringListBounded(f.formattingSuggestions, 10))
+        && isStringListBounded(f.skillsToDevelop, 15)
+        && isStringListBounded(f.sectionTips, 10);
+    }
+
+    function isValidExtractedInfo(info) {
+      return info is map
+        && info.keys().hasOnly([
+          'fullName', 'email', 'phone', 'education', 'collegeAndDegree',
+          'technicalSkills', 'programmingLanguages', 'projects', 'internships',
+          'workExperience', 'certifications', 'achievements', 'interests'
+        ])
+        && (!('fullName' in info) || isStringBounded(info.fullName, 0, 160))
+        && (!('email' in info) || isStringBounded(info.email, 0, 200))
+        && (!('phone' in info) || isStringBounded(info.phone, 0, 60))
+        && (!('education' in info) || isStringBounded(info.education, 0, 2000))
+        && (!('collegeAndDegree' in info) || isStringBounded(info.collegeAndDegree, 0, 400))
+        && (!('technicalSkills' in info) || isStringListBounded(info.technicalSkills, 50))
+        && (!('programmingLanguages' in info) || isStringListBounded(info.programmingLanguages, 30))
+        && (!('projects' in info) || isStringBounded(info.projects, 0, 3000))
+        && (!('internships' in info) || isStringBounded(info.internships, 0, 2500))
+        && (!('workExperience' in info) || isStringBounded(info.workExperience, 0, 3000))
+        && (!('certifications' in info) || isStringBounded(info.certifications, 0, 2000))
+        && (!('achievements' in info) || isStringBounded(info.achievements, 0, 2000))
+        && (!('interests' in info) || isStringBounded(info.interests, 0, 1000));
+    }
+
+    function isValidAnalysis(data) {
+      return data.keys().hasAll([
+          'analysisId', 'userId', 'resumeFilename', 'resumeText',
+          'jobTitle', 'jobDescriptionText', 'score', 'scoreBreakdown',
+          'matchedSkills', 'missingSkills', 'extractedSkills',
+          'summary', 'aiFeedback', 'consentConfirmed', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'analysisId', 'userId', 'resumeFilename', 'resumeText',
+          'jobId', 'jobTitle', 'jobDescriptionText', 'score', 'scoreBreakdown',
+          'matchedSkills', 'partiallyMatchedSkills', 'missingSkills', 'extractedSkills',
+          'extractionMethod', 'extractedInfo',
+          'summary', 'aiFeedback', 'consentConfirmed', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.analysisId)
+        && isValidId(data.userId)
+        && isStringBounded(data.resumeFilename, 1, 200)
+        && isStringBounded(data.resumeText, 30, 25000)
+        && (!('jobId' in data) || isStringBounded(data.jobId, 0, 128))
+        && isStringBounded(data.jobTitle, 2, 160)
+        && isStringBounded(data.jobDescriptionText, 20, 10000)
+        && data.score is number && data.score >= 0 && data.score <= 100
+        && isValidScoreBreakdown(data.scoreBreakdown)
+        && isStringListBounded(data.matchedSkills, 40)
+        && (!('partiallyMatchedSkills' in data) || isStringListBounded(data.partiallyMatchedSkills, 40))
+        && isStringListBounded(data.missingSkills, 40)
+        && isStringListBounded(data.extractedSkills, 60)
+        && (!('extractionMethod' in data) || data.extractionMethod in ['text', 'ocr', 'hybrid', 'pasted'])
+        && (!('extractedInfo' in data) || isValidExtractedInfo(data.extractedInfo))
+        && isValidSummary(data.summary)
+        && isValidAiFeedback(data.aiFeedback)
+        && data.consentConfirmed is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRecommendation(data) {
+      return data.keys().hasAll([
+          'recommendationId', 'analysisId', 'userId', 'roleTitle',
+          'matchFit', 'rationale', 'learningPath', 'saved', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'recommendationId', 'analysisId', 'userId', 'roleTitle',
+          'matchFit', 'rationale', 'requiredSkills', 'missingSkills',
+          'technologiesToLearn', 'learningPath', 'suggestedProjects',
+          'interests', 'saved', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.recommendationId)
+        && isValidId(data.analysisId)
+        && isValidId(data.userId)
+        && isStringBounded(data.roleTitle, 2, 160)
+        && data.matchFit is number && data.matchFit >= 0 && data.matchFit <= 100
+        && isStringBounded(data.rationale, 10, 2000)
+        && (!('requiredSkills' in data) || isStringListBounded(data.requiredSkills, 25))
+        && (!('missingSkills' in data) || isStringListBounded(data.missingSkills, 25))
+        && (!('technologiesToLearn' in data) || isStringListBounded(data.technologiesToLearn, 25))
+        && isStringListBounded(data.learningPath, 10)
+        && (!('suggestedProjects' in data) || isStringListBounded(data.suggestedProjects, 8))
+        && (!('interests' in data) || isStringListBounded(data.interests, 10))
+        && data.saved is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 1. Users Collection (Strict PII Isolation)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUser(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUser(incoming())
+        && (
+          isAdmin() || (
+            isOwner(userId)
+            && incoming().uid == existing().uid
+            && incoming().email == existing().email
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'targetInterests', 'updatedAt'])
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    // 2. Admins Collection
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(adminId) && isValidAdmin(incoming()) && incoming().uid == adminId && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(adminId);
+    }
+
+    // 3. Job Descriptions Catalog
+    match /job_descriptions/{jobId} {
+      allow get: if isValidId(jobId) && (existing().isPublic == true || isAdmin());
+      allow list: if resource.data.isPublic == true || isAdmin();
+      allow create: if isAdmin()
+        && isValidId(jobId)
+        && isValidJobDescription(incoming())
+        && incoming().jobId == jobId
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(jobId)
+        && isValidJobDescription(incoming())
+        && incoming().jobId == existing().jobId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'category', 'experienceLevel', 'description', 'requiredSkills', 'preferredSkills', 'isPublic', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(jobId);
+    }
+
+    // 4. Analyses Collection
+    match /analyses/{analysisId} {
+      allow get: if isValidId(analysisId) && isVerifiedUser() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(analysisId)
+        && isValidAnalysis(incoming())
+        && incoming().analysisId == analysisId
+        && incoming().userId == request.auth.uid
+        && incoming().consentConfirmed == true
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(analysisId)
+        && isValidAnalysis(incoming())
+        && (
+          isAdmin() || (
+            existing().userId == request.auth.uid
+            && incoming().analysisId == existing().analysisId
+            && incoming().userId == existing().userId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['aiFeedback', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(analysisId) && isVerifiedUser() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // 5. Recommendations Collection (Master Gate to Parent Analysis)
+    match /recommendations/{recId} {
+      allow get: if isValidId(recId) && isVerifiedUser() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(recId)
+        && isValidRecommendation(incoming())
+        && incoming().recommendationId == recId
+        && incoming().userId == request.auth.uid
+        && exists(/databases/$(database)/documents/analyses/$(incoming().analysisId))
+        && get(/databases/$(database)/documents/analyses/$(incoming().analysisId)).data.userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(recId)
+        && isValidRecommendation(incoming())
+        && (
+          isAdmin() || (
+            existing().userId == request.auth.uid
+            && incoming().recommendationId == existing().recommendationId
+            && incoming().analysisId == existing().analysisId
+            && incoming().userId == existing().userId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['saved', 'learningPath', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(recId) && isVerifiedUser() && (existing().userId == request.auth.uid || isAdmin());
+    }
+  }
+}

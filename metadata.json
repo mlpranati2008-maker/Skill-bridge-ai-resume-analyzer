@@ -1,0 +1,6 @@
+{
+  "name": "SkillBridge — AI Resume Analyzer & Career Recommendation System",
+  "description": "Full-stack AI-powered resume analyzer, transparent job-match scorer, skill-gap diagnostic, and career recommendation platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

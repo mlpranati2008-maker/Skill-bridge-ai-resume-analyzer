@@ -1,0 +1,375 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Authenticated user account and career preference profile.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "targetInterests": {
+          "type": "array",
+          "description": "Up to 10 career interest keywords."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "name", "email", "createdAt", "updatedAt"]
+    },
+    "Admin": {
+      "title": "Admin",
+      "description": "Trusted administrator record granting catalog and platform oversight permissions.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "JobDescription": {
+      "title": "JobDescription",
+      "description": "Reference job description and required skills catalog used for resume matching.",
+      "type": "object",
+      "properties": {
+        "jobId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "category": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "experienceLevel": {
+          "type": "string",
+          "enum": ["Internship / Entry", "Junior (0-2 yrs)", "Mid-Level (2-5 yrs)", "Senior (5+ yrs)"]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 8000
+        },
+        "requiredSkills": {
+          "type": "array",
+          "description": "Up to 25 required technical or domain skills."
+        },
+        "preferredSkills": {
+          "type": "array",
+          "description": "Up to 20 optional nice-to-have skills."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Catalog visibility flag for public job comparison templates."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "jobId",
+        "title",
+        "category",
+        "experienceLevel",
+        "description",
+        "requiredSkills",
+        "isPublic",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Analysis": {
+      "title": "Analysis",
+      "description": "Saved resume analysis, skill comparison, transparent match score, and AI feedback.",
+      "type": "object",
+      "properties": {
+        "analysisId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "resumeFilename": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "resumeText": {
+          "type": "string",
+          "minLength": 30,
+          "maxLength": 25000
+        },
+        "jobId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "jobTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "jobDescriptionText": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 10000
+        },
+        "score": {
+          "type": "number"
+        },
+        "scoreBreakdown": {
+          "type": "object",
+          "properties": {
+            "skillOverlapScore": { "type": "number" },
+            "completenessScore": { "type": "number" },
+            "experienceAlignmentScore": { "type": "number" },
+            "formulaVersion": { "type": "string", "maxLength": 80 }
+          }
+        },
+        "matchedSkills": {
+          "type": "array"
+        },
+        "partiallyMatchedSkills": {
+          "type": "array"
+        },
+        "missingSkills": {
+          "type": "array"
+        },
+        "extractedSkills": {
+          "type": "array"
+        },
+        "extractionMethod": {
+          "type": "string",
+          "enum": ["text", "ocr", "hybrid", "pasted"]
+        },
+        "extractedInfo": {
+          "type": "object",
+          "properties": {
+            "fullName": { "type": "string", "maxLength": 160 },
+            "email": { "type": "string", "maxLength": 200 },
+            "phone": { "type": "string", "maxLength": 60 },
+            "education": { "type": "string", "maxLength": 2000 },
+            "collegeAndDegree": { "type": "string", "maxLength": 400 },
+            "technicalSkills": { "type": "array" },
+            "programmingLanguages": { "type": "array" },
+            "projects": { "type": "string", "maxLength": 3000 },
+            "internships": { "type": "string", "maxLength": 2500 },
+            "workExperience": { "type": "string", "maxLength": 3000 },
+            "certifications": { "type": "string", "maxLength": 2000 },
+            "achievements": { "type": "string", "maxLength": 2000 },
+            "interests": { "type": "string", "maxLength": 1000 }
+          }
+        },
+        "summary": {
+          "type": "object",
+          "properties": {
+            "education": { "type": "string", "maxLength": 2000 },
+            "experience": { "type": "string", "maxLength": 3000 },
+            "projects": { "type": "string", "maxLength": 3000 },
+            "skillsSummary": { "type": "string", "maxLength": 2000 }
+          }
+        },
+        "aiFeedback": {
+          "type": "object",
+          "properties": {
+            "overallAssessment": { "type": "string", "maxLength": 3000 },
+            "strengths": { "type": "array" },
+            "weaknesses": { "type": "array" },
+            "wordingImprovements": { "type": "array" },
+            "projectImprovements": { "type": "array" },
+            "formattingSuggestions": { "type": "array" },
+            "skillsToDevelop": { "type": "array" },
+            "sectionTips": { "type": "array" }
+          }
+        },
+        "consentConfirmed": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "analysisId",
+        "userId",
+        "resumeFilename",
+        "resumeText",
+        "jobTitle",
+        "jobDescriptionText",
+        "score",
+        "scoreBreakdown",
+        "matchedSkills",
+        "missingSkills",
+        "extractedSkills",
+        "summary",
+        "aiFeedback",
+        "consentConfirmed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Recommendation": {
+      "title": "Recommendation",
+      "description": "Career role recommendation and learning path tied to an analysis.",
+      "type": "object",
+      "properties": {
+        "recommendationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "analysisId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roleTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "matchFit": {
+          "type": "number"
+        },
+        "rationale": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 2000
+        },
+        "requiredSkills": {
+          "type": "array"
+        },
+        "missingSkills": {
+          "type": "array"
+        },
+        "technologiesToLearn": {
+          "type": "array"
+        },
+        "learningPath": {
+          "type": "array"
+        },
+        "suggestedProjects": {
+          "type": "array"
+        },
+        "interests": {
+          "type": "array"
+        },
+        "saved": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "recommendationId",
+        "analysisId",
+        "userId",
+        "roleTitle",
+        "matchFit",
+        "rationale",
+        "learningPath",
+        "saved",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User profile documents containing PII, strictly restricted to owner or admin."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/Admin" },
+      "description": "Administrator registry for catalog and platform management."
+    },
+    "/job_descriptions/{jobId}": {
+      "schema": { "$ref": "#/entities/JobDescription" },
+      "description": "Catalog of target job descriptions used for resume comparison."
+    },
+    "/analyses/{analysisId}": {
+      "schema": { "$ref": "#/entities/Analysis" },
+      "description": "User resume analysis records with extracted summary, skill match breakdown, and AI feedback."
+    },
+    "/recommendations/{recId}": {
+      "schema": { "$ref": "#/entities/Recommendation" },
+      "description": "Career role recommendations and learning paths linked to a parent analysis."
+    }
+  }
+}
